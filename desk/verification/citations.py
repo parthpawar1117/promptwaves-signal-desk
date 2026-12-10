@@ -17,6 +17,7 @@ from rapidfuzz import fuzz
 from desk.models import Claim, Doc
 
 FUZZY_THRESHOLD = 92.0
+_PERIOD_RE = re.compile(r"(?<![\d.,])\d+(?:\.\d+)?\s*-?\s*(?:days?|weeks?|months?|years?)\b", re.IGNORECASE)
 _NUM_RE = re.compile(r"(?<![A-Za-z])-?\d[\d,]*(?:\.\d+)?")
 
 
@@ -69,7 +70,10 @@ def verify_claim(claim: Claim, docs: dict[str, Doc]) -> Claim:
     if altered:
         shown = ", ".join(f"{a:g}" for a in altered)
         return blocked(f"Quoted passage was altered: number(s) {shown} do not occur in source '{claim.doc_id}'.", score)
-    missing = [n for n in numbers_in(claim.text) if not _num_supported(n, quote_nums)]
+    # Time-window phrases ("20-day", "1 year", "4 weeks") describe a period, not a reported figure, so they are
+    # ignored in the CLAIM only. Numbers inside the quote are still checked strictly against the source above.
+    claim_text = _PERIOD_RE.sub(" ", claim.text)
+    missing = [n for n in numbers_in(claim_text) if not _num_supported(n, quote_nums)]
     if missing:
         shown = ", ".join(f"{m:g}" for m in missing)
         return blocked(f"Number(s) {shown} in the claim do not appear in the cited passage.", score)
