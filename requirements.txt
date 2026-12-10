@@ -1,0 +1,9 @@
+streamlit>=1.40
+yfinance>=0.2.50
+pandas>=2.2
+numpy>=1.26
+feedparser>=6.0
+requests>=2.31
+rapidfuzz>=3.9
+google-genai>=1.0
+pytest>=8
