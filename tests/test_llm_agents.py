@@ -131,3 +131,25 @@ def test_permanent_failure_trips_breaker(prices, monkeypatch):
     r = run_analysis("HDFCBANK.NS", [], prices=prices, info=INFO, news=[], use_llm=True, live_verify=False)
     assert fake.calls == 1
     assert "circuit breaker" in r["llm_status"] and r["verified"]
+
+
+# ---------- rebuttal only from the agent that has an opponent ----------
+class OpeningRebuttalLLM(FakeLLM):
+    """The model volunteers a 'rebuttal' for the Bull even though the Bull speaks first."""
+
+    def __call__(self, system, user, timeout=45):
+        data, status = super().__call__(system, user, timeout)
+        if data and "Bull analyst" in user:
+            data = dict(data, rebuttal="Rate worries are overblown; momentum wins.")
+        return data, status
+
+
+def test_opening_speaker_has_no_rebuttal_and_is_not_asked_for_one(prices, monkeypatch):
+    fake = OpeningRebuttalLLM()
+    r = run_llm(prices, fake, monkeypatch)
+    bull_prompt = next(p for p in fake.prompts if "Bull analyst" in p)
+    bear_prompt = next(p for p in fake.prompts if "Bear analyst" in p)
+    assert '"rebuttal"' not in bull_prompt  # nothing to rebut yet
+    assert '"rebuttal"' in bear_prompt
+    assert r["bull"]["rebuttal"] == ""  # a volunteered opening "rebuttal" is discarded
+    assert r["bear"]["rebuttal"] == "Momentum can reverse."
