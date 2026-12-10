@@ -106,7 +106,10 @@ def run(ticker: str):
         tk, info = cached_resolve(ticker)
         prices = cached_prices(tuple(sorted(set(list(M.UNIVERSE) + [tk, M.INDEX]))))
         news = cached_news(tk, info["longName"])
-        with st.spinner("Agents researching, debating and verifying…"):
+        msg = ("Agents researching, debating and verifying with Gemini… (about 30–60 seconds)"
+               if provider()["name"] != "none" else
+               "Agents researching, debating and verifying (rule-based, a few seconds)…")
+        with st.spinner(msg):
             r = run_analysis(tk, list(st.session_state.feed), prices=prices, info=info, news=list(news),
                              red_team=st.session_state.red_team, limits=st.session_state.limits)
         st.session_state.prev = st.session_state.result
