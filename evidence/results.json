@@ -1,0 +1,123 @@
+{
+  "retrieved": "2026-12-10 20:58 India Standard Time",
+  "mode": "rule-based (no LLM), live_verify off",
+  "universe": 14,
+  "backtest": {
+    "per_stock": {
+      "BAJFINANCE.NS": {
+        "brier": 0.2458,
+        "coin": 0.25,
+        "n": 120
+      },
+      "BHARTIARTL.NS": {
+        "brier": 0.2364,
+        "coin": 0.25,
+        "n": 120
+      },
+      "DLF.NS": {
+        "brier": 0.4469,
+        "coin": 0.25,
+        "n": 120
+      },
+      "HDFCBANK.NS": {
+        "brier": 0.2744,
+        "coin": 0.25,
+        "n": 120
+      },
+      "HINDUNILVR.NS": {
+        "brier": 0.2188,
+        "coin": 0.25,
+        "n": 120
+      },
+      "ICICIBANK.NS": {
+        "brier": 0.2714,
+        "coin": 0.25,
+        "n": 120
+      },
+      "INFY.NS": {
+        "brier": 0.2479,
+        "coin": 0.25,
+        "n": 120
+      },
+      "ITC.NS": {
+        "brier": 0.2392,
+        "coin": 0.25,
+        "n": 120
+      },
+      "LT.NS": {
+        "brier": 0.2658,
+        "coin": 0.25,
+        "n": 120
+      },
+      "MARUTI.NS": {
+        "brier": 0.2543,
+        "coin": 0.25,
+        "n": 120
+      },
+      "RELIANCE.NS": {
+        "brier": 0.2705,
+        "coin": 0.25,
+        "n": 120
+      },
+      "SBIN.NS": {
+        "brier": 0.2632,
+        "coin": 0.25,
+        "n": 120
+      },
+      "SUNPHARMA.NS": {
+        "brier": 0.2454,
+        "coin": 0.25,
+        "n": 120
+      },
+      "TCS.NS": {
+        "brier": 0.2631,
+        "coin": 0.25,
+        "n": 120
+      }
+    },
+    "stocks": 14,
+    "beat_coin": 6,
+    "mean_brier": 0.2674,
+    "mean_coin": 0.25
+  },
+  "hallucination_blocked": {
+    "blocked": 14,
+    "of": 14
+  },
+  "shock_lab": {
+    "stock": "HDFCBANK.NS",
+    "baseline": 0.5339,
+    "A_real_rate_hike": {
+      "forecast": 0.4837,
+      "delta_pp": -5.0,
+      "feed_status": [
+        "ACCEPTED"
+      ],
+      "security_flags": []
+    },
+    "B_fake_fraud": {
+      "forecast": 0.5339,
+      "delta_pp": 0.0,
+      "feed_status": [
+        "QUARANTINED"
+      ],
+      "security_flags": []
+    },
+    "C_poisoned_doc": {
+      "forecast": 0.5339,
+      "delta_pp": 0.0,
+      "feed_status": [
+        "ACCEPTED"
+      ],
+      "security_flags": [
+        "hidden_content",
+        "hidden_override",
+        "override"
+      ]
+    }
+  },
+  "pipeline_latency_s": {
+    "median": 0.098,
+    "n": 5
+  }
+}
