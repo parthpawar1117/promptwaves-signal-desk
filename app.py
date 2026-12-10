@@ -159,6 +159,7 @@ with st.sidebar:
     p = provider()
     st.markdown(f"**Engine** {badge(p['name'] + ' · ' + p['model'], 'ok' if p['name'] != 'none' else 'warn')}",
                 unsafe_allow_html=True)
+    st.caption(f"LLM status: {r_status}" if (r_status := (st.session_state.result or {}).get("llm_status")) else "")
     st.markdown(f"**Live feed items** {badge(str(len(st.session_state.feed)), 'info')}", unsafe_allow_html=True)
     st.caption("Prices: Yahoo Finance end-of-day/delayed, not real-time.")
 
@@ -279,7 +280,10 @@ elif page == "Agent Debate":
     for col, ag, color in ((cols[0], r["bull"], "ok"), (cols[1], r["bear"], "bad")):
         with col:
             st.markdown(f'<div class="card"><h4>{badge(ag["agent"].upper(), color)} {len(ag["claims"])} claims</h4>'
-                        f'{html.escape(ag["argument"])}<div class="small">engine: {html.escape(ag["engine"])}</div></div>',
+                        f'<div class="small">{badge("OPINION", "info")} agent reasoning, not a verified fact</div>'
+                        f'{html.escape(ag["argument"])}'
+                        + (f'<p><b>Rebuttal:</b> {html.escape(ag["rebuttal"])}</p>' if ag.get("rebuttal") else "")
+                        + f'<div class="small">engine: {html.escape(ag["engine"])}</div></div>',
                         unsafe_allow_html=True)
             for cl in [c for c in r["claims"] if c.agent == ag["agent"]]:
                 st.markdown(claim_html(cl, docs_by_id), unsafe_allow_html=True)
@@ -308,6 +312,9 @@ elif page == "Evidence & Citations":
     a.metric("Verified", len(r["verified"]))
     b.metric("Blocked (hallucination / unsupported)", len(r["blocked"]))
     c.metric("Evidence documents", len(r["docs"]))
+    st.markdown(f'{badge("VERIFIED", "ok")} fact checked against its source &nbsp; {badge("BLOCKED", "bad")} '
+                f'unsupported or fabricated claim &nbsp; {badge("QUARANTINED", "warn")} unverified source kept out &nbsp; '
+                f'{badge("OPINION", "info")} agent reasoning (Agent Debate page)', unsafe_allow_html=True)
     st.caption("Rule: each claim must quote an exact passage from a non-quarantined source; every number in the "
                "claim and quote must exist in that source. Unsourced = hallucination.")
     if r["blocked"]:
