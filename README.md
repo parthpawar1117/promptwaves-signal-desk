@@ -124,7 +124,6 @@ clients. A filing can be pasted into the feed with its official URL.
 ## AI coding assistants used (disclosure)
 
 - **Claude Code** (Anthropic): used to write code, tests and documentation during the hackathon.
-- **ChatGPT** (OpenAI): used for planning and drafting the build brief.
 
 All code was written during the hackathon window (9–10 Dec 2026).
 
