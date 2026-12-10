@@ -368,11 +368,12 @@ elif page == "Portfolio & Risk":
     w = r["weights"]
     sectors = {c["ticker"]: c["sector"] for c in r["candidates"]}
     a, b, c, d = st.columns(4)
-    a.metric("Invested (paper)", f"{sum(w.values()):.0%}", f"cash {1 - sum(w.values()):.0%}")
-    b.metric("Risk score", f"{r['risk']['score']}/100", r["risk"]["label"])
+    a.metric("Invested (paper)", f"{sum(w.values()):.0%}", f"cash {1 - sum(w.values()):.0%}",
+             delta_color="off", delta_arrow="off")
+    b.metric("Risk score", f"{r['risk']['score']}/100", r["risk"]["label"], delta_color="off", delta_arrow="off")
     dd = r["drawdown"]
     c.metric("Current drawdown", f"{dd['current_drawdown']:.1%}", f"limit {lim['max_drawdown']:.0%}",
-             delta_color="inverse")
+             delta_color="off", delta_arrow="off")
     d.metric("Max drawdown (1y backtest)", f"{dd['max_drawdown']:.1%}")
     if dd["breached"]:
         st.error("Drawdown limit breached → gross exposure halved automatically.")
