@@ -98,8 +98,10 @@ def _llm_claims(agent: str, stance: str, brief: str, ticker: str, docs: list[Doc
         opp = [{"text": c.text, "verification": c.status} for c in opponent["claims"]]
         debate = (f"\nOPPONENT ({opponent['agent']}) ARGUMENT: {opponent.get('argument', '')}\n"
                   f"OPPONENT CLAIMS: {json.dumps(opp)}\nRebut the opponent's strongest points using the evidence. ")
+    # Only an agent that has heard an opponent is asked for (and allowed to keep) a rebuttal.
+    rebut_field = '"rebuttal": "<1-2 sentences answering the opponent>", ' if debate else ""
     user = (f"Stock: {ticker}. Role: {brief}\n\nEVIDENCE:\n{evidence_block(docs)}\n{debate}\n"
-            'Return {"argument": "<3-4 sentence argument>", "rebuttal": "<1-2 sentences or empty>", '
+            'Return {"argument": "<3-4 sentence argument>", ' + rebut_field +
             '"claims": [{"text": "...", "doc_id": "...", "quote": "<exact passage>"}]} with 3-6 claims.')
     data, status = call_json(SECURITY_PREAMBLE, user)
     if not data:
@@ -109,7 +111,8 @@ def _llm_claims(agent: str, stance: str, brief: str, ticker: str, docs: list[Doc
         if isinstance(c, dict):
             claims.append(Claim(id="", agent=agent, text=str(c.get("text", "")), doc_id=str(c.get("doc_id", "")),
                                 quote=str(c.get("quote", "")), stance=stance))
-    return claims, {"argument": str(data.get("argument", "")), "rebuttal": str(data.get("rebuttal", "") or "")}, status
+    rebuttal = str(data.get("rebuttal", "") or "") if debate else ""
+    return claims, {"argument": str(data.get("argument", "")), "rebuttal": rebuttal}, status
 
 
 def advocate(agent: str, ticker: str, docs: list[Doc], use_llm: bool, opponent: dict | None = None) -> dict:

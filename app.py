@@ -285,7 +285,8 @@ elif page == "Agent Debate":
             st.markdown(f'<div class="card"><h4>{badge(ag["agent"].upper(), color)} {len(ag["claims"])} claims</h4>'
                         f'<div class="small">{badge("OPINION", "info")} agent reasoning, not a verified fact</div>'
                         f'{html.escape(ag["argument"])}'
-                        + (f'<p><b>Rebuttal:</b> {html.escape(ag["rebuttal"])}</p>' if ag.get("rebuttal") else "")
+                        + (f'<p><b>Rebuttal to {"Bear" if ag["agent"] == "Bull" else "Bull"}:</b> '
+                           f'{html.escape(ag["rebuttal"])}</p>' if ag.get("rebuttal") else "")
                         + f'<div class="small">engine: {html.escape(ag["engine"])}</div></div>',
                         unsafe_allow_html=True)
             for cl in [c for c in r["claims"] if c.agent == ag["agent"]]:
