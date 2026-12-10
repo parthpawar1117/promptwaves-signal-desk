@@ -116,7 +116,7 @@ clients. A filing can be pasted into the feed with its official URL.
 
 - **Default and fallback: no LLM.** Without an API key, every agent runs a transparent rule-based policy, so the whole
   desk works offline from the model side and costs ₹0 per run.
-- **Optional:** Google Gemini (`GEMINI_API_KEY`, default model `gemini-2.5-flash`) or any OpenAI-compatible API
+- **Optional:** Google Gemini (`GEMINI_API_KEY`, default model `gemini-3.5-flash-lite`; any model can be set with `GEMINI_MODEL`) or any OpenAI-compatible API
   (`OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL`, e.g. OpenAI, Groq, OpenRouter). Each agent is one JSON call.
   Invalid JSON, timeouts or errors fall back to the rule-based agent, and the UI shows which engine ran.
 - The deployed demo's engine is shown in the sidebar (`Engine` badge).

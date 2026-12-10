@@ -41,7 +41,7 @@ def _secret(name: str) -> str:
 
 def provider() -> dict:
     if _secret("GEMINI_API_KEY"):
-        return {"name": "gemini", "model": _secret("GEMINI_MODEL") or "gemini-2.5-flash"}
+        return {"name": "gemini", "model": _secret("GEMINI_MODEL") or "gemini-3.5-flash-lite"}
     if _secret("OPENAI_API_KEY"):
         return {"name": "openai-compatible", "model": _secret("OPENAI_MODEL") or "gpt-4o-mini",
                 "base": _secret("OPENAI_BASE_URL") or "https://api.openai.com/v1"}
