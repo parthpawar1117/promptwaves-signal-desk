@@ -7,3 +7,4 @@ requests>=2.31
 rapidfuzz>=3.9
 google-genai>=1.0
 pytest>=8
+plotly>=5.20
