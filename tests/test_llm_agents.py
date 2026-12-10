@@ -17,7 +17,7 @@ class FakeLLM:
         self.calls += 1
         self.prompts.append(system + "\n" + user)
         if self.fail:
-            return None, "LLM call failed (APIError); fell back to rule-based agent."
+            return None, "LLM call failed (ClientError 401, permanent); fell back to rule-based agent."
         if "Bull analyst" in user:
             return {"argument": "Momentum is strong.", "claims": [
                 {"text": "The stock is trading above its 200-day moving average", "doc_id": "MKT",
@@ -89,3 +89,45 @@ def test_llm_failure_trips_circuit_breaker_and_falls_back(prices, monkeypatch):
     assert fake.calls == 1  # no further slow calls after the first failure
     assert r["verified"] and 0.05 <= r["forecast"]["prob"] <= 0.95
     assert "rule" in r["judge"]["engine"] and "failed" in r["llm_status"]
+
+
+# ---------- error classification (fix C) ----------
+from desk.agents import llm  # noqa: E402
+
+
+class _Err(Exception):
+    def __init__(self, code=None):
+        super().__init__("x")
+        self.code = code
+
+
+class ReadTimeout(Exception):
+    pass
+
+
+@pytest.mark.parametrize("exc,kind", [
+    (_Err(429), "transient"), (_Err(503), "transient"), (_Err(500), "transient"),
+    (_Err(401), "permanent"), (_Err(403), "permanent"), (_Err(404), "permanent"), (_Err(400), "permanent"),
+    (ReadTimeout(), "permanent"),
+])
+def test_error_classification(exc, kind):
+    assert llm.classify_error(exc) == kind
+
+
+def test_transient_failure_lets_later_agents_retry_gemini(prices, monkeypatch):
+    fake = FakeLLM(fail=True)
+    fake_status = "LLM call failed (ServerError 503, transient); fell back to rule-based agent."
+    monkeypatch.setattr(A, "call_json", lambda s, u, timeout=30: (fake(s, u), (None, fake_status))[1])
+    r = run_analysis("HDFCBANK.NS", [], prices=prices, info=INFO, news=[], use_llm=True, live_verify=False)
+    assert fake.calls == 4  # Bull, Bear, Skeptic and Judge each still tried Gemini
+    assert r["verified"] and "rule" in r["judge"]["engine"]
+    assert "transient" in r["llm_status"]
+
+
+def test_permanent_failure_trips_breaker(prices, monkeypatch):
+    fake = FakeLLM(fail=True)
+    status = "LLM call failed (ClientError 401, permanent); fell back to rule-based agent."
+    monkeypatch.setattr(A, "call_json", lambda s, u, timeout=30: (fake(s, u), (None, status))[1])
+    r = run_analysis("HDFCBANK.NS", [], prices=prices, info=INFO, news=[], use_llm=True, live_verify=False)
+    assert fake.calls == 1
+    assert "circuit breaker" in r["llm_status"] and r["verified"]

@@ -209,3 +209,33 @@ def test_near_identical_quote_with_altered_number_is_blocked():
               quote="Year-on-year quarterly revenue growth is 48.0%", stance="bull")
     out = verify_claim(c, {"FUND": doc})
     assert out.status == "BLOCKED" and "48" in out.reason
+
+
+# ---------- time-period numbers (fix B) ----------
+MKT = make_doc(id="MKT", text="The 20-trading-day return of HDFC Bank is +5.88% versus +1.84% for the Nifty 50. "
+                              "The 1-year return of HDFC Bank is -12.94%.", tier=1)
+
+
+@pytest.mark.parametrize("text,quote", [
+    ("Despite recent 20-day gains, the 1-year return of HDFC Bank is -12.94%", "The 1-year return of HDFC Bank is -12.94%"),
+    ("Over 1 year HDFC Bank returned -12.94%", "The 1-year return of HDFC Bank is -12.94%"),
+    ("In the last 4 weeks HDFC Bank returned +5.88% versus +1.84%",
+     "The 20-trading-day return of HDFC Bank is +5.88% versus +1.84% for the Nifty 50"),
+])
+def test_time_period_numbers_in_claim_are_not_treated_as_facts(text, quote):
+    c = Claim(id="C1", agent="bear", text=text, doc_id="MKT", quote=quote, stance="bear")
+    out = verify_claim(c, {"MKT": MKT})
+    assert out.status == "VERIFIED", out.reason
+
+
+def test_fabricated_figure_still_blocked_next_to_time_period():
+    c = Claim(id="C1", agent="bull", text="Over 1 year HDFC Bank returned 48%", doc_id="MKT",
+              quote="The 1-year return of HDFC Bank is -12.94%", stance="bull")
+    out = verify_claim(c, {"MKT": MKT})
+    assert out.status == "BLOCKED" and "48" in out.reason
+
+
+def test_quote_numbers_stay_strict_even_for_time_periods():
+    c = Claim(id="C1", agent="bull", text="The 3-year return of HDFC Bank is -12.94%", doc_id="MKT",
+              quote="The 3-year return of HDFC Bank is -12.94%", stance="bull")
+    assert verify_claim(c, {"MKT": MKT}).status == "BLOCKED"
