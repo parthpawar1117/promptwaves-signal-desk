@@ -36,9 +36,9 @@ EVENT_PATTERNS = {
     "fraud_allegation": r"\bfraud|\bscam\b|embezzl|money[- ]laundering|\barrest(ed)?\b|\braid(s|ed)?\b|forensic audit|"
                         r"accounting irregularit|ponzi|siphon|insider trading|cooked (the )?books",
     "rate_hike": r"(repo|policy|interest|benchmark) rate[^.]{0,60}\b(rais|hik|increas)|\brate hike\b|"
-                 r"\b(raised|hiked|increased)\b[^.]{0,60}(repo|policy|interest|benchmark) rate",
+                 r"\b(rais|hik|increas)\w*\b[^.]{0,60}(repo|policy|interest|benchmark) rate",
     "rate_cut": r"(repo|policy|interest|benchmark) rate[^.]{0,60}\b(cut|lower|reduc)|\brate cut\b|"
-                r"\b(cut|lowered|reduced)\b[^.]{0,60}(repo|policy|interest|benchmark) rate",
+                r"\b(cut|lower|reduc)\w*\b[^.]{0,60}(repo|policy|interest|benchmark) rate",
     "default_insolvency": r"\bdefault(ed|s)?\b on|insolvency|bankrupt|\bnclt\b",
     "management_exit": r"\b(ceo|cfo|md|chairman)\b[^.]{0,40}\b(resign|quit|step(s|ped)? down|sacked|fired)",
 }

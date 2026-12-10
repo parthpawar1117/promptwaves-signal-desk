@@ -201,3 +201,11 @@ def test_bounded_forecast_cannot_exceed_15pp():
     assert abs(f["prob"] - 0.70) < 1e-9 and f["clipped"]
     f2 = bounded_forecast(0.55, adjustment_pp=-3)
     assert abs(f2["prob"] - 0.52) < 1e-9 and not f2["clipped"]
+
+
+def test_near_identical_quote_with_altered_number_is_blocked():
+    doc = make_doc(id="FUND", text="Year-on-year quarterly revenue growth is 12.0%. Return on equity is 16.0%.")
+    c = Claim(id="C1", agent="bull", text="Revenue grew 48% year on year", doc_id="FUND",
+              quote="Year-on-year quarterly revenue growth is 48.0%", stance="bull")
+    out = verify_claim(c, {"FUND": doc})
+    assert out.status == "BLOCKED" and "48" in out.reason

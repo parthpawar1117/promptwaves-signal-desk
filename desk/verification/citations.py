@@ -64,6 +64,11 @@ def verify_claim(claim: Claim, docs: dict[str, Doc]) -> Claim:
                            f"need {FUZZY_THRESHOLD:.0f}%).", score)
 
     quote_nums = numbers_in(claim.quote)
+    doc_nums = numbers_in(doc.text)
+    altered = [n for n in quote_nums if not any(n == d or abs(n - d) <= 1e-9 for d in doc_nums)]
+    if altered:
+        shown = ", ".join(f"{a:g}" for a in altered)
+        return blocked(f"Quoted passage was altered: number(s) {shown} do not occur in source '{claim.doc_id}'.", score)
     missing = [n for n in numbers_in(claim.text) if not _num_supported(n, quote_nums)]
     if missing:
         shown = ", ".join(f"{m:g}" for m in missing)
