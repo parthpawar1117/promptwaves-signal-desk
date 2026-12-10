@@ -441,7 +441,17 @@ elif page == "Market Shock Lab":
                  delta_color="off")
         c.metric("Security flags", len(r["flagged"]), len(r["flagged"]) - len(prev["flagged"]), delta_color="off")
         d.metric("Blocked claims", len(r["blocked"]), len(r["blocked"]) - len(prev["blocked"]), delta_color="off")
-        why = r["macro_why"] or ["Forecast moved only through verified evidence; rumours and injected text had no effect."]
+        why = list(r["macro_why"])
+        ev_delta = r["judge"]["evidence_pp"] - prev["judge"]["evidence_pp"]
+        if abs(ev_delta) > 0.05:
+            why.append(f"Verified-evidence adjustment changed by {ev_delta:+.1f} pp "
+                       f"({prev['judge']['evidence_pp']:+.1f} → {r['judge']['evidence_pp']:+.1f}).")
+        why += [f"New verified {c.agent} claim from the feed [{c.id}]: {c.text}" for c in r["verified"]
+                if c.doc_id in docs_by_id and docs_by_id[c.doc_id].user_submitted]
+        why += [f"Kept out: {d.source} — {(d.reasons or [''])[0]}" for d in r["quarantined"] if d.user_submitted]
+        why += [f"Security flag: instructions stripped from '{d.title}'." for d in r["flagged"] if d.user_submitted]
+        if not why:
+            why = ["No change: no new verified evidence. Rumours and injected text cannot move the forecast."]
         st.markdown('<div class="card"><h4>Why the analysis changed (or didn\'t)</h4>' +
                     "".join(f"<p>• {html.escape(x)}</p>" for x in why) + "</div>", unsafe_allow_html=True)
     st.subheader("Add your own feed item")
