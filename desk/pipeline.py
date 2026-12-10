@@ -107,9 +107,19 @@ def run_analysis(ticker: str, feed: list[dict] | None = None, *, prices: pd.Data
     flagged = [d for d in assessed if d.security_flags]
     log.append(f"Security: {len(flagged)} doc(s) with injected instructions; {len(quarantined)} quarantined.")
 
-    # 4. DEBATE: Bull and Bear propose claims from ACCEPTED evidence only
+    # 4. DEBATE: Bull opens; its claims are verified; Bear sees them (with status) and rebuts.
+    llm_status = "rule-based (no LLM key)" if not use_llm else "ok"
+
+    def llm_live(result: dict) -> bool:
+        nonlocal llm_status
+        if use_llm and llm_status == "ok" and ("failed" in result["engine"] or "invalid JSON" in result["engine"]):
+            llm_status = f"LLM failed on {result['agent']} → circuit breaker: remaining agents rule-based ({result['engine']})"
+        return use_llm and llm_status == "ok"
+
     bull = A.advocate("Bull", ticker, accepted, use_llm)
-    bear = A.advocate("Bear", ticker, accepted, use_llm)
+    bull["claims"] = verify_claims(bull["claims"], by_id)
+    bear = A.advocate("Bear", ticker, accepted, llm_live(bull), opponent=bull)
+    llm_live(bear)
     claims: list[Claim] = bull["claims"] + bear["claims"]
     if red_team:
         fake = Claim(id="", agent="Bull", stance="bull", red_team=True,
@@ -126,12 +136,17 @@ def run_analysis(ticker: str, feed: list[dict] | None = None, *, prices: pd.Data
     blocked = [c for c in claims if c.status == "BLOCKED"]
     log.append(f"Citations: {len(verified)} verified, {len(blocked)} blocked.")
 
-    sk = A.skeptic(ticker, claims, by_id, quarantined, use_llm)
+    sk = A.skeptic(ticker, claims, by_id, quarantined, use_llm and llm_status == "ok")
+    llm_live({"agent": "Skeptic", "engine": sk["engine"]})
 
     # 6. FORECAST: base rate + bounded judge adjustment
     base = base_rate(prices[ticker], prices[M.INDEX], HORIZON)
     macro_pp, macro_why = A.macro_adjustment(assessed, sector)
-    jd = A.judge(ticker, name, base, verified, sk["challenges"], macro_pp, macro_why, use_llm)
+    debate = {"bull": bull["argument"], "bear": bear["argument"], "rebuttal": bear.get("rebuttal", ""),
+              "skeptic": sk.get("summary", "")}
+    jd = A.judge(ticker, name, base, verified, sk["challenges"], macro_pp, macro_why,
+                 use_llm and llm_status == "ok", debate)
+    llm_live({"agent": "Judge", "engine": jd["engine"]})
     # Evidence is squashed into ±12 pp so it can never saturate the ±15 cap and hide a macro shock.
     jd["evidence_raw_pp"] = jd["evidence_pp"]
     jd["evidence_pp"] = float(12 * np.tanh(jd["evidence_pp"] / 12))
@@ -171,7 +186,7 @@ def run_analysis(ticker: str, feed: list[dict] | None = None, *, prices: pd.Data
         "candidates": cands, "weights": weights, "drawdown": dd, "stress": stress, "risk": rs,
         "equity": equity, "limits": asdict(limits), "verification_searches": verification_searches,
         "llm": provider() if use_llm else {"name": "none", "model": "rule-based"},
-        "log": log, "elapsed": round(time.time() - t0, 2), "disclaimer": DISCLAIMER,
+        "llm_status": llm_status, "log": log, "elapsed": round(time.time() - t0, 2), "disclaimer": DISCLAIMER,
         "feed_count": len(user_docs),
     }
     return result

@@ -91,42 +91,47 @@ def evidence_block(docs: list[Doc]) -> str:
         for d in docs)
 
 
-def _llm_claims(agent: str, stance: str, brief: str, ticker: str, docs: list[Doc]) -> tuple[list[Claim], str]:
-    user = (f"Stock: {ticker}. Role: {brief}\n\nEVIDENCE:\n{evidence_block(docs)}\n\n"
-            'Return {"argument": "<3-4 sentence argument>", "claims": [{"text": "...", "doc_id": "...", '
-            '"quote": "<exact passage>"}]} with 3-6 claims.')
+def _llm_claims(agent: str, stance: str, brief: str, ticker: str, docs: list[Doc],
+                opponent: dict | None = None) -> tuple[list[Claim], dict, str]:
+    debate = ""
+    if opponent and opponent.get("claims"):
+        opp = [{"text": c.text, "verification": c.status} for c in opponent["claims"]]
+        debate = (f"\nOPPONENT ({opponent['agent']}) ARGUMENT: {opponent.get('argument', '')}\n"
+                  f"OPPONENT CLAIMS: {json.dumps(opp)}\nRebut the opponent's strongest points using the evidence. ")
+    user = (f"Stock: {ticker}. Role: {brief}\n\nEVIDENCE:\n{evidence_block(docs)}\n{debate}\n"
+            'Return {"argument": "<3-4 sentence argument>", "rebuttal": "<1-2 sentences or empty>", '
+            '"claims": [{"text": "...", "doc_id": "...", "quote": "<exact passage>"}]} with 3-6 claims.')
     data, status = call_json(SECURITY_PREAMBLE, user)
     if not data:
-        return [], status
+        return [], {}, status
     claims = []
-    for c in data.get("claims", [])[:6]:
+    for c in (data.get("claims") or [])[:6]:
         if isinstance(c, dict):
             claims.append(Claim(id="", agent=agent, text=str(c.get("text", "")), doc_id=str(c.get("doc_id", "")),
                                 quote=str(c.get("quote", "")), stance=stance))
-    claims_arg = str(data.get("argument", ""))
-    return claims, status + ("|" + claims_arg if claims_arg else "")
+    return claims, {"argument": str(data.get("argument", "")), "rebuttal": str(data.get("rebuttal", "") or "")}, status
 
 
-def advocate(agent: str, ticker: str, docs: list[Doc], use_llm: bool) -> dict:
+def advocate(agent: str, ticker: str, docs: list[Doc], use_llm: bool, opponent: dict | None = None) -> dict:
     stance = "bull" if agent == "Bull" else "bear"
     brief = ("Bull analyst: build the strongest evidence-based case that the stock beats the Nifty 50 over 4 weeks."
              if stance == "bull" else
              "Bear analyst: build the strongest evidence-based case that the stock lags the Nifty 50 over 4 weeks, "
              "including macro risks.")
-    status, argument = "rule-based", ""
+    status, text = "rule-based", {}
     claims: list[Claim] = []
     if use_llm:
-        claims, status = _llm_claims(agent, stance, brief, ticker, docs)
-        if "|" in status:
-            status, argument = status.split("|", 1)
+        claims, text, status = _llm_claims(agent, stance, brief, ticker, docs, opponent)
     if not claims:
-        if use_llm:
-            status = status if "fell back" in status or "No LLM" in status else status + " (no claims; rule fallback)"
+        if use_llm and text:
+            status += " (model returned no claims; rule fallback)"
         claims = _rule_claims(agent, stance, docs)
-        argument = argument or (
+        text = {"argument": text.get("argument") or (
             f"{agent} case built from {len(claims)} evidence-backed signal(s) "
-            f"({'momentum, growth and positive coverage' if stance == 'bull' else 'weak momentum, valuation, macro and negative coverage'}).")
-    return {"agent": agent, "claims": claims, "argument": argument, "engine": status}
+            f"({'momentum, growth and positive coverage' if stance == 'bull' else 'weak momentum, valuation, macro and negative coverage'})."),
+            "rebuttal": text.get("rebuttal", "")}
+    return {"agent": agent, "claims": claims, "argument": text.get("argument", ""),
+            "rebuttal": text.get("rebuttal", ""), "engine": status}
 
 
 def skeptic(ticker: str, claims: list[Claim], docs: dict[str, Doc], quarantined: list[Doc], use_llm: bool) -> dict:
@@ -180,13 +185,16 @@ def macro_adjustment(docs: list[Doc], sector: str) -> tuple[float, list[str]]:
 
 
 def judge(ticker: str, name: str, base: dict, verified: list[Claim], challenges: list[dict], macro_pp: float,
-          macro_why: list[str], use_llm: bool) -> dict:
+          macro_why: list[str], use_llm: bool, debate: dict | None = None) -> dict:
     weights = {ch["claim_id"]: ch["weight"] for ch in challenges}
     engine = "rule-based"
     if use_llm and verified:
         payload = [{"id": c.id, "agent": c.agent, "text": c.text, "skeptic_weight": weights.get(c.id, 1.0)}
                    for c in verified]
-        user = (f"You are the Judge for {name} ({ticker}). Historical base rate of beating the Nifty 50 over 4 weeks: "
+        d = debate or {}
+        debate_txt = (f"DEBATE (opinions, not evidence):\nBULL: {d.get('bull', '')}\nBEAR: {d.get('bear', '')}\n"
+                      f"BEAR REBUTTAL: {d.get('rebuttal', '')}\nSKEPTIC: {d.get('skeptic', '')}\n")
+        user = (f"You are the Judge for {name} ({ticker}). {debate_txt}Historical base rate of beating the Nifty 50 over 4 weeks: "
                 f"{base['prob']:.1%} ({base.get('note', '')}). Macro rule adjustment already applied separately: "
                 f"{macro_pp:+.1f} pp ({'; '.join(macro_why) or 'none'}).\nONLY these claims passed citation "
                 f"verification: {json.dumps(payload)}\nDecide a bounded adjustment to the base rate in percentage "

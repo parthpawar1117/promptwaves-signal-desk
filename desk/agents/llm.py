@@ -60,14 +60,16 @@ def _parse_json(text: str):
         return None
 
 
-def call_json(system: str, user: str, timeout: int = 45) -> tuple[dict | None, str]:
+def call_json(system: str, user: str, timeout: int = 30) -> tuple[dict | None, str]:
     """Returns (parsed_json_or_None, status_message)."""
     p = provider()
     try:
         if p["name"] == "gemini":
             from google import genai
             from google.genai import types
-            client = genai.Client(api_key=_secret("GEMINI_API_KEY"))
+            # The SDK has no timeout by default; bound each call and let the SDK retry 429/5xx once.
+            client = genai.Client(api_key=_secret("GEMINI_API_KEY"), http_options=types.HttpOptions(
+                timeout=timeout * 1000, retry_options=types.HttpRetryOptions(attempts=2)))
             resp = client.models.generate_content(
                 model=p["model"], contents=user,
                 config=types.GenerateContentConfig(system_instruction=system, temperature=0.2,
