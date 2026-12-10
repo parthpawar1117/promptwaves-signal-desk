@@ -60,6 +60,25 @@ def _parse_json(text: str):
         return None
 
 
+TRANSIENT_CODES = {408, 429, 500, 502, 503, 504, 529}
+
+
+def _code(e: Exception):
+    return getattr(e, "code", None) or getattr(getattr(e, "response", None), "status_code", None)
+
+
+def classify_error(e: Exception) -> str:
+    """'transient' = fast, retryable server/rate-limit errors (try Gemini again for the next agent).
+    'permanent' = auth/config errors and timeouts (slow or will not fix itself): trip the circuit breaker."""
+    if "timeout" in type(e).__name__.lower():
+        return "permanent"
+    code = _code(e)
+    try:
+        return "transient" if int(code) in TRANSIENT_CODES else "permanent"
+    except (TypeError, ValueError):
+        return "permanent"
+
+
 def call_json(system: str, user: str, timeout: int = 30) -> tuple[dict | None, str]:
     """Returns (parsed_json_or_None, status_message)."""
     p = provider()
@@ -86,8 +105,10 @@ def call_json(system: str, user: str, timeout: int = 30) -> tuple[dict | None, s
             data = _parse_json(r.json()["choices"][0]["message"]["content"])
         else:
             return None, "No LLM key configured: deterministic rule-based agents used."
-    except Exception as e:  # never leak keys; report the error type only
-        return None, f"LLM call failed ({type(e).__name__}); fell back to rule-based agent."
+    except Exception as e:  # never leak keys; report the error type, HTTP code and class only
+        code = _code(e)
+        return None, (f"LLM call failed ({type(e).__name__}{f' {code}' if code else ''}, {classify_error(e)}); "
+                      "fell back to rule-based agent.")
     if data is None:
-        return None, "LLM returned invalid JSON; fell back to rule-based agent."
+        return None, "LLM returned invalid JSON (transient); fell back to rule-based agent."
     return data, f"{p['name']}:{p['model']}"
