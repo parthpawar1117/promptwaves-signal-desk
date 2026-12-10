@@ -14,7 +14,7 @@ from desk.forecasting.baseline import backtest_brier, base_rate, bounded_forecas
 from desk.models import DISCLAIMER, Claim, Doc
 from desk.risk.engine import (RiskLimits, apply_drawdown_control, build_portfolio, portfolio_equity, risk_score,
                               stress_test)
-from desk.security.credibility import _domain, assess_feed, tier_for
+from desk.security.credibility import _domain, _mentions, assess_feed, tier_for
 from desk.verification.citations import verify_claims
 
 HORIZON = 20  # trading days ≈ 4 weeks
@@ -42,7 +42,7 @@ def live_corroboration(name: str, retrieved: str) -> list[Doc]:
         src = e.get("source", {}) or {}
         href, pub = src.get("href", ""), src.get("title", "Unknown")
         t = tier_for(href, pub)
-        if t <= 2:
+        if t <= 2 and _mentions(e.get("title", ""), name):
             out.append(Doc(id=f"V{len(out)+1}", title=e.get("title", ""), text=e.get("title", "") + ".", source=pub,
                            tier=t, kind="news", url=e.get("link", ""), published=e.get("published", "")[:16],
                            retrieved=retrieved, domain=_domain(href)))

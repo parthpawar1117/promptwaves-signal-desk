@@ -90,3 +90,9 @@ def test_invalid_ticker_rejected(prices):
     with pytest.raises(M.InvalidTicker):
         run_analysis("NOTAREAL.NS", [], prices=prices, info={"longName": "x"}, news=[], use_llm=False,
                      live_verify=False)
+
+
+def test_same_macro_event_from_many_outlets_counts_once(prices):
+    one = run(prices, real_shock("HDFC Bank")[:1])
+    two = run(prices, real_shock("HDFC Bank"))
+    assert one["macro_pp"] == two["macro_pp"] == -3.0

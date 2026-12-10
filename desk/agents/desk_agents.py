@@ -167,18 +167,15 @@ def skeptic(ticker: str, claims: list[Claim], docs: dict[str, Doc], quarantined:
 
 
 def macro_adjustment(docs: list[Doc], sector: str) -> tuple[float, list[str]]:
+    """Each verified macro EVENT counts once, however many outlets report it."""
     adj, why = 0.0, []
-    for d in docs:
-        if d.status != "ACCEPTED":
-            continue
-        if "rate_hike" in d.events:
-            pp = RATE_SENS_PP.get(sector, -2.0)
+    for ev, sign, label in (("rate_hike", 1, "rate hike"), ("rate_cut", -1, "rate cut")):
+        srcs = sorted({d.source for d in docs if d.status == "ACCEPTED" and ev in d.events})
+        if srcs:
+            pp = sign * RATE_SENS_PP.get(sector, -2.0)
             adj += pp
-            why.append(f"Verified rate hike ({d.source}) → {sector} is rate-sensitive: {pp:+.1f} pp.")
-        if "rate_cut" in d.events:
-            pp = -RATE_SENS_PP.get(sector, -2.0)
-            adj += pp
-            why.append(f"Verified rate cut ({d.source}) → {sector} benefits: {pp:+.1f} pp.")
+            why.append(f"Verified {label} (sources: {', '.join(srcs)}) → {sector} sensitivity {pp:+.1f} pp, "
+                       f"applied once.")
     return adj, why
 
 
