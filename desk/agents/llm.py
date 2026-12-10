@@ -13,6 +13,21 @@ import re
 import requests
 
 
+def _load_dotenv() -> None:
+    """Load a local, gitignored .env (KEY=VALUE lines) without overriding real env vars."""
+    path = os.path.join(os.path.dirname(__file__), "..", "..", ".env")
+    if not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            if "=" in line and not line.lstrip().startswith("#"):
+                k, v = line.split("=", 1)
+                os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+
+_load_dotenv()
+
+
 def _secret(name: str) -> str:
     v = os.environ.get(name, "")
     if v:
